@@ -1,0 +1,15 @@
+**
+!Arena/
+!Data/
+!Services/
+!Web/
+!Arena/**
+!Data/**
+!Services/**
+!Web/**
+**/bin
+**/obj
+**/node_modules
+Arena/wwwroot
+**/*.user
+**/.env*
