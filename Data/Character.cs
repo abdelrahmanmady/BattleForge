@@ -1,7 +1,8 @@
-﻿namespace Data
+namespace Data
 {
     public abstract class Character
     {
+        public TextWriter Output { get; init; } = Console.Out;
         public string Name { get; set; }
         public int Health { get; private set; }
         public int AttackPoints { get; protected set; }
@@ -21,17 +22,17 @@
             if (damage > 0)
             {
                 target.TakeDamage(damage);
-                Console.WriteLine($"{Name} attacks {target.Name} for {damage} damage!");
+                Output.WriteLine($"{Name} attacks {target.Name} for {damage} damage!");
             }
             else
             {
-                Console.WriteLine($"{Name}'s attack has no effect on {target.Name}");
+                Output.WriteLine($"{Name}'s attack has no effect on {target.Name}");
             }
         }
 
         public virtual void Defend()
         {
-            Console.WriteLine($"{Name} defends.");
+            Output.WriteLine($"{Name} defends.");
         }
 
         internal void TakeDamage(int damage)

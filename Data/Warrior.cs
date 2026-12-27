@@ -1,4 +1,4 @@
-﻿namespace Data
+namespace Data
 {
     public class Warrior : Character
     {
@@ -12,19 +12,19 @@
             if (damage > 0)
             {
                 target.TakeDamage(damage);
-                Console.WriteLine($"{Name} charges {target.Name} for {damage} damage!");
+                Output.WriteLine($"{Name} charges {target.Name} for {damage} damage!");
 
             }
             else
             {
-                Console.WriteLine($"{Name}'s charge has no effect on {target.Name}.");
+                Output.WriteLine($"{Name}'s charge has no effect on {target.Name}.");
             }
         }
 
         public override void Defend()
         {
             DefensePoints += 5;
-            Console.WriteLine($"{Name} defends and gains 5 defense points.");
+            Output.WriteLine($"{Name} defends and gains 5 defense points.");
         }
     }
 }

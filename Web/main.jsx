@@ -11,7 +11,7 @@ import {
   Play,
   StepForward,
   RotateCcw,
-  ScrollText,
+  SquareTerminal,
   Flame,
   Heart,
   SlidersHorizontal,
@@ -62,31 +62,163 @@ const lessons = {
   Engine:
     "Control flow • The original type checks choose one of three actions at random. The extension records both characters after every action and caps a match at 100 turns.",
 };
-function Source({ file, method }) {
+function colorLine(line) {
+  const tokens = line.match(/\/\/.*|\$?"[^"]*"|\w+|\s+|./g) ?? [];
+  return tokens.map((word, i) => {
+    let kind;
+    if (word.startsWith("//")) kind = "comment";
+    else if (word.includes('"')) {
+      return (
+        <span key={i} className="literal">
+          {word.split(/(\{[^{}]+\})/g).map((part, j) =>
+            j % 2 ? (
+              <span key={j} className="expression">
+                {colorLine(part)}
+              </span>
+            ) : (
+              part
+            ),
+          )}
+        </span>
+      );
+    } else if (
+      /^(if|else|while|switch|case|default|break|return|throw)$/.test(word)
+    )
+      kind = "flow";
+    else if (
+      /^(public|private|protected|internal|abstract|virtual|override|sealed|class|void|int|string|is|new|using|namespace|record|null|get|set|init|this)$/.test(
+        word,
+      )
+    )
+      kind = "keyword";
+    else if (/^\d+$/.test(word)) kind = "number";
+    else if (
+      /^(Character|Dragon|Mage|Warrior|TextWriter|Math|Engine|Turn|Console|Random|Action|NotSupportedException)$/.test(
+        word,
+      )
+    )
+      kind = "type";
+    else if (tokens[i + 1] === "(" && /^\w/.test(word)) kind = "method";
+    else if (/^[a-z]/.test(word)) kind = "variable";
+    return kind ? (
+      <span key={i} className={kind}>
+        {word}
+      </span>
+    ) : (
+      word
+    );
+  });
+}
+
+// The API provides turn snapshots, so replay only statements on the observed branch.
+function Source({ file, method, turn, hit, playing, speed }) {
   const src =
     sources[
       "../" + (file === "Engine" ? "Services" : "Data") + "/" + file + ".cs"
     ];
+  const all = src.split(/\r?\n/);
   const start = method
-    ? src.split("\n").findIndex((line) => line.includes("void " + method + "("))
-    : -1;
+    ? all.findIndex((line) => line.includes("void " + method + "("))
+    : 0;
+  const end = method
+    ? all.findIndex((line, i) => i > start && line === "        }") + 1
+    : all.length;
+  const lines = all
+    .slice(start, end)
+    .map((line) => (method ? line.replace(/^        /, "") : line));
+  const path = [];
+  if (turn) {
+    let alternate = false;
+    lines.forEach((line, i) => {
+      const text = line.trim();
+      if (text === "else") alternate = true;
+      if (
+        text.startsWith("int damage") ||
+        text.startsWith("if (") ||
+        text.startsWith("DefensePoints +=") ||
+        (text.startsWith("target.TakeDamage") && hit) ||
+        (text.startsWith("Output.") &&
+          (method === "Defend" || alternate !== hit))
+      )
+        path.push(i);
+    });
+  }
+  const [step, advance] = useState(0);
+  useEffect(() => {
+    if (!playing || step >= path.length - 1) return;
+    const timer = setTimeout(
+      () => advance((s) => s + 1),
+      1400 / (speed * path.length),
+    );
+    return () => clearTimeout(timer);
+  }, [playing, step, speed, path.length]);
+  const current = path[step];
   return (
     <>
       <h3>{file}.cs</h3>
-      <p>{lessons[file]}</p>
-      <pre>
-        {start < 0
-          ? src
-          : src
-              .split("\n")
-              .slice(start)
-              .join("\n")
-              .split("\n        }")[0]
-              .replace(/^        /gm, "") + "\n}"}
+      {!method && <p>{lessons[file]}</p>}
+      <pre className="editor">
+        {lines.map((line, i) => (
+          <span
+            key={i}
+            className="sourceRow"
+            aria-current={i === current ? "step" : undefined}
+          >
+            <span aria-hidden="true" className="gutter">
+              {start + i + 1}
+            </span>
+            <span className="statement">{colorLine(line)}</span>
+          </span>
+        ))}
       </pre>
+      {turn && (
+        <div className="trace">
+          <span>Replay · Line {start + current + 1}</span>
+          {!playing && path.length > 1 && (
+            <button onClick={() => advance((step + 1) % path.length)}>
+              {step === path.length - 1 ? "First line" : "Next line"}{" "}
+              <StepForward size={15} />
+            </button>
+          )}
+        </div>
+      )}
+      {method && <p>{lessons[file]}</p>}
     </>
   );
 }
+function ConsoleLog({ turns, n, onSelect }) {
+  const screen = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const el = screen.current;
+    el.scrollTop = el.scrollHeight;
+  }, [n]);
+  return (
+    <div className="terminal" role="region" aria-label="Battle log">
+      <div className="caption">
+        <SquareTerminal size={17} /> Command Prompt —
+        CharactersBattleProject.exe
+        <span aria-hidden="true">─　□　×</span>
+      </div>
+      <div className="screen" ref={screen}>
+        {n === 0 ? (
+          <div>C:\BattleForge&gt;CharactersBattleProject.exe</div>
+        ) : (
+          turns.slice(0, n).map((t, i) => (
+            <button
+              key={i}
+              title={"Inspect turn " + (i + 1)}
+              onClick={() => onSelect(i + 1)}
+            >
+              {t.transcript}
+            </button>
+          ))
+        )}
+        <span className="cursor" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [team, setTeam] = useState(heroes.slice(0, 2)),
     [turns, setTurns] = useState([]),
@@ -102,12 +234,7 @@ function App() {
     done = n > 0 && n === turns.length;
   useEffect(() => {
     if (!playing) return;
-    if (done) {
-      play(false);
-      return;
-    }
-    const timer = setTimeout(() => seek(n + 1), 1500 / speed);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(() => done ? play(false) : seek(n + 1), 1500 / speed);    return () => clearTimeout(timer);
   }, [playing, n, speed, done]);
   function reset() {
     play(false);
@@ -132,20 +259,6 @@ function App() {
     } finally {
       wait(false);
     }
-  }
-  function summary(t, i) {
-    const a = t.actor,
-      b = 1 - a,
-      prev = turns[i - 1];
-    const hit = (prev?.health[b] ?? team[b].health) - t.health[b];
-    const gain = t.defense[a] - (prev?.defense[a] ?? team[a].defense);
-    return (
-      team[a].name +
-      " · " +
-      t.action +
-      " · " +
-      (gain ? "+" + gain + " DEF" : hit ? "−" + hit + " HP" : "No effect")
-    );
   }
   function card(h, i) {
     const hp = turn?.health[i] ?? h.health;
@@ -234,108 +347,112 @@ function App() {
           </nav>
         </div>
       </header>
-      <main>
+      <main className={page === "Arena" ? "arena" : undefined}>
         <small className="eyebrow">
           {page === "Arena" ? "Turn-based combat" : "From console to browser"}
         </small>
         <h1>{page === "Arena" ? "Battle Arena" : page}</h1>
         {page === "Arena" ? (
           <>
-            <div className="stage">
-              {card(team[0], 0)}
-              <aside>
-                <div className="versus">
-                  <i>VS</i>
-                </div>
-                <h2 aria-live="polite">
-                  {done
-                    ? turn.health.includes(0)
-                      ? actor.name + " wins!"
-                      : "Draw · Turn limit"
-                    : n
-                      ? "Turn " + n
-                      : "Ready to duel"}
-                </h2>
-                {!turns.length ? (
-                  <button className="gold" disabled={busy} onClick={battle}>
-                    <Swords />
-                    {busy ? "Preparing…" : "Start Battle"}
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      className="gold"
-                      onClick={() => {
-                        if (done) seek(0);
-                        play(done || !playing);
-                      }}
-                    >
-                      {playing && !done ? <Pause /> : <Play />}
-                      {done ? "Replay" : playing ? "Pause" : "Resume"}
+            <div className="duel">
+              <div className="stage">
+                {card(team[0], 0)}
+                <aside>
+                  <div className="versus">
+                    <i>VS</i>
+                  </div>
+                  <h2 aria-live="polite">
+                    {done
+                      ? turn.health.includes(0)
+                        ? actor.name + " wins!"
+                        : "Draw · Turn limit"
+                      : n
+                        ? "Turn " + n
+                        : "Ready to duel"}
+                  </h2>
+                  {!turns.length ? (
+                    <button className="gold" disabled={busy} onClick={battle}>
+                      <Swords />
+                      {busy ? "Preparing…" : "Start Battle"}
                     </button>
-                    <div className="controls">
+                  ) : (
+                    <>
                       <button
-                        title="Next turn"
-                        disabled={done}
+                        className="gold"
                         onClick={() => {
-                          play(false);
-                          seek(n + 1);
+                          if (done) seek(0);
+                          play(done || !playing);
                         }}
                       >
-                        <StepForward />
+                        {playing && !done ? <Pause /> : <Play />}
+                        {done ? "Replay" : playing ? "Pause" : "Resume"}
                       </button>
-                      <button title="Reset battle" onClick={reset}>
-                        <RotateCcw />
-                      </button>
-                    </div>
-                    {done && <button onClick={battle}>New battle</button>}
-                  </>
-                )}
-                <div className="speeds">
-                  {[1, 2, 4].map((s) => (
-                    <button
-                      key={s}
-                      aria-pressed={speed === s}
-                      onClick={() => setSpeed(s)}
-                    >
-                      {s}×
-                    </button>
-                  ))}
-                </div>
-                {error}
-              </aside>
-              {card(team[1], 1)}
-            </div>
-            <div className="panel">
-              <h3>
-                <ScrollText /> Combat log
-              </h3>
-              {!n ? (
-                <p>
-                  Choose your fighters and start the battle. Select any turn to
-                  inspect its C# method.
-                </p>
-              ) : (
-                <>
-                  <div className="history">
-                    {turns
-                      .slice(0, n)
-                      .reverse()
-                      .map((t, k) => (
+                      <div className="controls">
                         <button
-                          key={n - k}
+                          title="Next turn"
+                          disabled={done}
                           onClick={() => {
                             play(false);
-                            seek(n - k);
+                            seek(n + 1);
                           }}
                         >
-                          #{n - k}　{summary(t, n - k - 1)} <CodeXml />
+                          <StepForward />
                         </button>
-                      ))}
+                        <button title="Reset battle" onClick={reset}>
+                          <RotateCcw />
+                        </button>
+                      </div>
+                      {done && <button onClick={battle}>New battle</button>}
+                    </>
+                  )}
+                  <div className="speeds">
+                    {[1, 2, 4].map((s) => (
+                      <button
+                        key={s}
+                        aria-pressed={speed === s}
+                        onClick={() => setSpeed(s)}
+                      >
+                        {s}×
+                      </button>
+                    ))}
                   </div>
-                  <Source file={owner} method={turn.action} />
-                </>
-              )}
+                  {error}
+                </aside>
+                {card(team[1], 1)}
+              </div>
+              <div className="panel inspector">
+                <small>
+                  <CodeXml size={18} />{" "}
+                  {turn
+                    ? "Turn " + n + " · " + turn.action
+                    : "C# · Attack preview"}
+                </small>
+                <Source
+                  file={
+                    turn
+                      ? owner
+                      : team[0].kind === "Dragon"
+                        ? "Dragon"
+                        : "Character"
+                  }
+                  key={n}
+                  turn={turn}
+                  playing={playing}
+                  speed={speed}
+                  hit={turn?.health.some(
+                    (hp, i) => hp < (turns[n - 2]?.health[i] ?? team[i].health),
+                  )}
+                  method={turn?.action ?? "Attack"}
+                />
+              </div>
+              <ConsoleLog
+                turns={turns}
+                n={n}
+                onSelect={(index) => {
+                  play(false);
+                  seek(index);
+                }}
+              />
             </div>
           </>
         ) : (

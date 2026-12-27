@@ -2,13 +2,13 @@ using Data;
 
 namespace Services
 {
-    public record Turn(int Actor, string Action, int[] Health, int[] Defense);
+    public record Turn(int Actor, string Action, int[] Health, int[] Defense, string Transcript = "");
 
     public class Engine
     {
         public void Battle(Character c1, Character c2, Action<Turn>? report = null)
         {
-            Console.WriteLine($"--- Battle between {c1.Name} and {c2.Name} ---\n");
+            c1.Output.WriteLine($"--- Battle between {c1.Name} and {c2.Name} ---\n");
 
             Character current = c1;
             Character target = c2;
@@ -90,13 +90,13 @@ namespace Services
 
                 else throw new NotSupportedException(current.GetType().Name);
 
+                //Print the stats after each turn
+                c1.Output.WriteLine("---------- Round Stats ----------");
+                c1.Output.WriteLine($"Player 1 health points remaining : {c1.Health} Hp");
+                c1.Output.WriteLine($"Player 2 health points remaining : {c2.Health} Hp\n");
+
                 report?.Invoke(new Turn(current == c1 ? 0 : 1, action,
                     [c1.Health, c2.Health], [c1.DefensePoints, c2.DefensePoints]));
-
-                //Print the stats after each turn
-                Console.WriteLine("---------- Round Stats ----------");
-                Console.WriteLine($"Player 1 health points remaining : {c1.Health} Hp");
-                Console.WriteLine($"Player 2 health points remaining : {c2.Health} Hp\n");
 
                 //Check if the target is still alive and switch attacking and defending roles.
                 if (target.Health > 0)
@@ -109,13 +109,13 @@ namespace Services
 
             if (target.Health > 0 && current.Health > 0)
             {
-                Console.WriteLine("Draw after 100 turns.");
+                c1.Output.WriteLine("Draw after 100 turns.");
                 return;
             }
 
             //After battle display winner's name ( current player )
-            Console.WriteLine("-------------------------------------------------");
-            Console.WriteLine($"{target.Name} is dead, {current.Name} is the winner.");
+            c1.Output.WriteLine("-------------------------------------------------");
+            c1.Output.WriteLine($"{target.Name} is dead, {current.Name} is the winner.");
 
         }
     }

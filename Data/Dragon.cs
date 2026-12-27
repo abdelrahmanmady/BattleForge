@@ -1,4 +1,4 @@
-﻿namespace Data
+namespace Data
 {
     public class Dragon : Character
     {
@@ -10,11 +10,11 @@
             if (damage > 0)
             {
                 target.TakeDamage(damage);
-                Console.WriteLine($"{Name} breathes fire on {target.Name} for {damage} damage!");
+                Output.WriteLine($"{Name} breathes fire on {target.Name} for {damage} damage!");
             }
             else
             {
-                Console.WriteLine($"{Name}'s fire has no effect on {target.Name}");
+                Output.WriteLine($"{Name}'s fire has no effect on {target.Name}");
             }
         }
         public override void Attack(Character target)
@@ -23,17 +23,17 @@
             if (damage > 0)
             {
                 target.TakeDamage(damage);
-                Console.WriteLine($"{Name} attacks {target.Name} for {damage} damage!");
+                Output.WriteLine($"{Name} attacks {target.Name} for {damage} damage!");
             }
             else
             {
-                Console.WriteLine($"{Name}'s attack has no effect on {target.Name}.");
+                Output.WriteLine($"{Name}'s attack has no effect on {target.Name}.");
             }
         }
         public override void Defend()
         {
             DefensePoints += 10;
-            Console.WriteLine($"{Name} defends and gains 10 defense.");
+            Output.WriteLine($"{Name} defends and gains 10 defense.");
         }
     }
 }
