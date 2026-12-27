@@ -1,18 +1,22 @@
-﻿using Data;
+using Data;
 
 namespace Services
 {
+    public record Turn(int Actor, string Action, int[] Health, int[] Defense);
+
     public class Engine
     {
-        public void Battle(Character c1, Character c2)
+        public void Battle(Character c1, Character c2, Action<Turn>? report = null)
         {
-            Console.WriteLine($"--- Battle betweeen {c1.Name} and {c2.Name} ---\n");
+            Console.WriteLine($"--- Battle between {c1.Name} and {c2.Name} ---\n");
 
             Character current = c1;
             Character target = c2;
 
-            while (c1.Health > 0 && c2.Health > 0)
+            int remaining = 100;
+            while (c1.Health > 0 && c2.Health > 0 && remaining-- > 0)
             {
+                string action;
                 //check type of current player to get his available skills
                 if (current is Warrior warrior)
                 {
@@ -23,12 +27,15 @@ namespace Services
                     switch (selected)
                     {
                         case 1:
+                            action = "Attack";
                             warrior.Attack(target);
                             break;
                         case 2:
+                            action = "Defend";
                             warrior.Defend();
                             break;
-                        case 3:
+                        default:
+                            action = "Charge";
                             warrior.Charge(target);
                             break;
 
@@ -43,12 +50,15 @@ namespace Services
                     switch (selected)
                     {
                         case 1:
+                            action = "Attack";
                             mage.Attack(target);
                             break;
                         case 2:
+                            action = "Defend";
                             mage.Defend();
                             break;
-                        case 3:
+                        default:
+                            action = "CastSpell";
                             mage.CastSpell(target);
                             break;
 
@@ -63,17 +73,25 @@ namespace Services
                     switch (selected)
                     {
                         case 1:
+                            action = "Attack";
                             dragon.Attack(target);
                             break;
                         case 2:
+                            action = "Defend";
                             dragon.Defend();
                             break;
-                        case 3:
+                        default:
+                            action = "BreatheFire";
                             dragon.BreatheFire(target);
                             break;
 
                     }
                 }
+
+                else throw new NotSupportedException(current.GetType().Name);
+
+                report?.Invoke(new Turn(current == c1 ? 0 : 1, action,
+                    [c1.Health, c2.Health], [c1.DefensePoints, c2.DefensePoints]));
 
                 //Print the stats after each turn
                 Console.WriteLine("---------- Round Stats ----------");
@@ -89,6 +107,12 @@ namespace Services
                 }
             }
 
+            if (target.Health > 0 && current.Health > 0)
+            {
+                Console.WriteLine("Draw after 100 turns.");
+                return;
+            }
+
             //After battle display winner's name ( current player )
             Console.WriteLine("-------------------------------------------------");
             Console.WriteLine($"{target.Name} is dead, {current.Name} is the winner.");
@@ -96,3 +120,4 @@ namespace Services
         }
     }
 }
+
