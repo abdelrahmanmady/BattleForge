@@ -2,6 +2,8 @@
 
 # BattleForge
 
+**[Launch the live demo](https://battleforge-azure.vercel.app/)**
+
 I built a console battle game to learn object-oriented programming in C#. BattleForge lets you watch those same character classes fight in a browser, pause a turn and trace the method that explains the result.
 
 ![Animated duel with C# branch highlighting and console output](docs/duel.gif)
