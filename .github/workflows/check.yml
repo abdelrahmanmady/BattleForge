@@ -8,9 +8,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t battleforge .
-      - run: |
+      - name: Start arena
+        run: |
           docker run -d --name arena -e PORT=10000 -p 127.0.0.1:5178:10000 battleforge
-          curl --fail --retry 10 --retry-connrefused http://127.0.0.1:5178/
+      - name: Wait for ASP.NET Core
+        run: |
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 30 --retry-all-errors --retry-delay 1 \
+            --retry-max-time 45 --max-time 5 http://127.0.0.1:5178/
+      - name: Run battle checks
+        run: |
           node check.mjs
       - if: failure()
         run: docker logs arena
